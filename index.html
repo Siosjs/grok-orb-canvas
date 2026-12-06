@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Grok Orb Canvas ✨</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      background: #0f0f1a;
+      color: #e0e0ff;
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+    }
+    header {
+      padding: 12px 20px;
+      background: rgba(20, 20, 40, 0.85);
+      backdrop-filter: blur(10px);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid #333366;
+    }
+    h1 { font-size: 1.4rem; background: linear-gradient(90deg, #a0ffc0, #80c0ff); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+    .controls {
+      display: flex;
+      gap: 12px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+    button, select {
+      background: #1a1a3a;
+      color: #c0c0ff;
+      border: 1px solid #444488;
+      padding: 6px 12px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 0.9rem;
+    }
+    button:hover { background: #2a2a5a; }
+    canvas { flex: 1; display: block; cursor: crosshair; }
+    .info {
+      position: absolute;
+      bottom: 12px;
+      left: 12px;
+      font-size: 0.8rem;
+      opacity: 0.7;
+      pointer-events: none;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>✨ Grok Orb Canvas</h1>
+    <div class="controls">
+      <button id="reset">Reset</button>
+      <button id="add">Thêm Orbs</button>
+      <select id="theme">
+        <option value="lime-coral">Lime & Coral</option>
+        <option value="ocean">Ocean</option>
+        <option value="sunset">Sunset</option>
+        <option value="rainbow">Rainbow</option>
+      </select>
+      <button id="connect">Bật/Tắt đường nối</button>
+    </div>
+  </header>
+  <canvas id="canvas"></canvas>
+  <div class="info">Di chuyển chuột để tương tác • Click để thêm orb • Family-friendly generative art</div>
+
+  <script>
+    const canvas = document.getElementById('canvas');
+    const ctx = canvas.getContext('2d');
+    let orbs = [];
+    let connectLines = true;
+    let mouse = { x: 0, y: 0, active: false };
+
+    function resize() {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight - 60;
+    }
+    window.addEventListener('resize', resize);
+    resize();
+
+    const themes = {
+      'lime-coral': ['#a0ff80', '#ff8080', '#80ffa0', '#ffa0a0'],
+      ocean: ['#80c0ff', '#60a0ff', '#a0e0ff', '#40c0ff'],
+      sunset: ['#ffaa60', '#ff8060', '#ffc080', '#ff6040'],
+      rainbow: ['#ff8080', '#ffa080', '#ffff80', '#80ff80', '#80ffff', '#8080ff', '#ff80ff']
+    };
+    let currentTheme = 'lime-coral';
+
+    class Orb {
+      constructor(x, y) {
+        this.x = x || Math.random() * canvas.width;
+        this.y = y || Math.random() * canvas.height;
+        this.r = 8 + Math.random() * 20;
+        this.vx = (Math.random() - 0.5) * 3;
+        this.vy = (Math.random() - 0.5) * 3;
+        this.color = themes[currentTheme][Math.floor(Math.random() * themes[currentTheme].length)];
+        this.life = 1;
+      }
+      update() {
+        this.x += this.vx;
+        this.y += this.vy;
+        if (this.x < this.r || this.x > canvas.width - this.r) this.vx *= -1;
+        if (this.y < this.r || this.y > canvas.height - this.r) this.vy *= -1;
+
+        // Mouse attraction
+        if (mouse.active) {
+          const dx = mouse.x - this.x;
+          const dy = mouse.y - this.y;
+          const dist = Math.hypot(dx, dy);
+          if (dist < 200 && dist > 10) {
+            this.vx += (dx / dist) * 0.15;
+            this.vy += (dy / dist) * 0.15;
+          }
+        }
+        // Soft damping
+        this.vx *= 0.995;
+        this.vy *= 0.995;
+      }
+      draw() {
+        ctx.beginPath();
+        ctx.arc(this.x, this.y, this.r, 0, Math.PI * 2);
+        ctx.fillStyle = this.color;
+        ctx.globalAlpha = 0.85;
+        ctx.fill();
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 2;
+        ctx.globalAlpha = 0.4;
+        ctx.stroke();
+        ctx.globalAlpha = 1;
+      }
+    }
+
+    function initOrbs(n = 40) {
+      orbs = [];
+      for (let i = 0; i < n; i++) orbs.push(new Orb());
+    }
+
+    function animate() {
+      ctx.fillStyle = 'rgba(15, 15, 26, 0.25)';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      orbs.forEach(o => { o.update(); o.draw(); });
+
+      if (connectLines) {
+        for (let i = 0; i < orbs.length; i++) {
+          for (let j = i + 1; j < orbs.length; j++) {
+            const a = orbs[i], b = orbs[j];
+            const dist = Math.hypot(a.x - b.x, a.y - b.y);
+            if (dist < 140) {
+              ctx.beginPath();
+              ctx.moveTo(a.x, a.y);
+              ctx.lineTo(b.x, b.y);
+              ctx.strokeStyle = `rgba(180, 200, 255, ${1 - dist / 140})`;
+              ctx.lineWidth = 1;
+              ctx.stroke();
+            }
+          }
+        }
+      }
+      requestAnimationFrame(animate);
+    }
+
+    // Controls
+    document.getElementById('reset').onclick = () => initOrbs(40);
+    document.getElementById('add').onclick = () => {
+      for (let i = 0; i < 10; i++) orbs.push(new Orb());
+    };
+    document.getElementById('theme').onchange = (e) => {
+      currentTheme = e.target.value;
+      orbs.forEach(o => o.color = themes[currentTheme][Math.floor(Math.random() * themes[currentTheme].length)]);
+    };
+    document.getElementById('connect').onclick = () => connectLines = !connectLines;
+
+    canvas.addEventListener('mousemove', e => {
+      const rect = canvas.getBoundingClientRect();
+      mouse.x = e.clientX - rect.left;
+      mouse.y = e.clientY - rect.top;
+      mouse.active = true;
+    });
+    canvas.addEventListener('mouseleave', () => mouse.active = false);
+    canvas.addEventListener('click', e => {
+      const rect = canvas.getBoundingClientRect();
+      orbs.push(new Orb(e.clientX - rect.left, e.clientY - rect.top));
+    });
+
+    initOrbs(40);
+    animate();
+  </script>
+</body>
+</html>
